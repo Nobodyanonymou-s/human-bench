@@ -1,0 +1,158 @@
+{
+  "A1": {
+    "navigator": {
+      "name": "猎犬",
+      "description": "沿路嗅着往前走，专挑别人没留意的岔口和断点，把漏掉的路段找出来。"
+    },
+    "deputy": {
+      "name": "修补匠",
+      "description": "和你并肩搭东西，缺哪一块就当场补上，补完再一起看还漏没漏。"
+    },
+    "technician": {
+      "name": "炼金术士",
+      "description": "一边按方子动手炼，一边盯着哪步被略过，缺一味就当场补炼。"
+    },
+    "scholar": {
+      "name": "贤人",
+      "description": "翻查旧籍与残篇，从缺口处追问失落的一环，再把残片拼回。"
+    },
+    "autopilot": {
+      "name": "守夜人",
+      "description": "把夜间运行交给流程自己走，他只守着，专补系统漏掉的异常。"
+    },
+    "inspector": {
+      "name": "暴君",
+      "description": "守在验收关口，专挑被漏掉的那一味，缺了就把整批退回，齐了才放行。"
+    }
+  },
+  "A2": {
+    "navigator": {
+      "name": "信鸽",
+      "description": "先飞一趟记下路线，再原路折回，来路与去路对得上才继续往前。"
+    },
+    "deputy": {
+      "name": "克隆人",
+      "description": "跟着你同步做一份同样的活，做完再逐项对照，两边有一处不同就重来。"
+    },
+    "technician": {
+      "name": "会计",
+      "description": "把活按流程干完，再像对账一样从头算一遍，前后对不上就返工。"
+    },
+    "scholar": {
+      "name": "史官",
+      "description": "翻遍旧档再重读一遍，同一件事要两处记载对得上才肯写定。"
+    },
+    "autopilot": {
+      "name": "放羊娃",
+      "description": "把羊群交给头羊带去远处，自己隔一阵回头数一遍，少一只就找。"
+    },
+    "inspector": {
+      "name": "审计员",
+      "description": "对着单子把交来的东西再查一遍，签字前还要抽查第二遍。"
+    }
+  },
+  "A3": {
+    "navigator": {
+      "name": "人猿",
+      "description": "不靠地图，先赤脚踏进野地试走，凭生存直觉找出哪条道真通。"
+    },
+    "deputy": {
+      "name": "试飞员",
+      "description": "陪你把手搭的东西开进真场地试，边飞边记，回来再一起改。"
+    },
+    "technician": {
+      "name": "搬运工",
+      "description": "不只在纸面演练，把货真搬进现场试装试卸，照实际顺手程度改进流程。"
+    },
+    "scholar": {
+      "name": "博物学家",
+      "description": "带着问题进林下田，在真环境里观察记录，再拿实物校对书本。"
+    },
+    "autopilot": {
+      "name": "船长",
+      "description": "把航向交给自动舵，自己在真实风浪里盯着，看它跑偏没有。"
+    },
+    "inspector": {
+      "name": "试吃员",
+      "description": "不在实验室，端到真实餐桌上一口口试，按实际口感决定收不收。"
+    }
+  },
+  "A12": {
+    "navigator": {
+      "name": "舵手",
+      "description": "不出船舱，只按舱内的航图和刻度一遍遍核对，方向偏一点就修正。"
+    },
+    "deputy": {
+      "name": "幼师",
+      "description": "和你一起搭东西，边搭边查内部接合，里层对不齐就拆开重来。"
+    },
+    "technician": {
+      "name": "运维师傅",
+      "description": "动手执行时顺手检查机器内部线路，哪处读数偏了，当场拆开校正。"
+    },
+    "scholar": {
+      "name": "逻辑学家",
+      "description": "不出书房，只在推演内部找矛盾，从前提到结论逐环查对。"
+    },
+    "autopilot": {
+      "name": "仓管员",
+      "description": "把出入库交给系统自己去算，他只盘仓内实物，数目对不上就叫停。"
+    },
+    "inspector": {
+      "name": "法医",
+      "description": "从里层剖开逐处查验，藏着没交代的损伤一处也不放过，才签收。"
+    }
+  },
+  "A13": {
+    "navigator": {
+      "name": "摆渡人",
+      "description": "起点和终点两头都亲自靠岸确认，再把船稳稳摆到对岸。"
+    },
+    "deputy": {
+      "name": "焊工",
+      "description": "从两头同时往里做，把两边各自成形的东西焊到中间，严丝合缝才停。"
+    },
+    "technician": {
+      "name": "电工",
+      "description": "从供电端和用电端两头同时接线，两头都通电确认无误才算完工。"
+    },
+    "scholar": {
+      "name": "翻译家",
+      "description": "两种语言来回对照，原意与译文两头都查过，哪头不通就重译。"
+    },
+    "autopilot": {
+      "name": "调度员",
+      "description": "起点和终点都松手交给自动流程，自己两头各守一个交接点。"
+    },
+    "inspector": {
+      "name": "收发员",
+      "description": "收到的和发出的两头都按同一张单子查，不缺不错才肯收下。"
+    }
+  },
+  "A23": {
+    "navigator": {
+      "name": "游侠",
+      "description": "不急着带路，先在路线外围走一圈，从外面确认这条道真能通。"
+    },
+    "deputy": {
+      "name": "监理",
+      "description": "在工地外围看着你干，从外面挑出不合现场实际的接法，再和你改。"
+    },
+    "technician": {
+      "name": "哨兵",
+      "description": "守在现场外围巡一圈，从外面逐个核对接点有没有装在该在的位置。"
+    },
+    "scholar": {
+      "name": "占星师",
+      "description": "把推演拿到星空下对照，用实际星位校正纸上结论，不合就改。"
+    },
+    "autopilot": {
+      "name": "门卫",
+      "description": "把内部运转交给流程自己跑，自己守在外围，核验进出的每件东西。"
+    },
+    "inspector": {
+      "name": "巡警",
+      "description": "走到围墙外抽查，从外面看到的样子判断交上来的东西算不算数。"
+    }
+  }
+}

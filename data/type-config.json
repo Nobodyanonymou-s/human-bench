@@ -1,0 +1,174 @@
+{
+  "A": {
+    "source": "self_check",
+    "categories": {
+      "1": "ran_and_missed",
+      "2": "ran",
+      "3": "none"
+    },
+    "single_threshold": 50.0,
+    "joint_threshold": 66.7,
+    "styles": {
+      "1": "眼尖型",
+      "2": "较真型",
+      "3": "实干型",
+      "12": "保守型",
+      "13": "周全型",
+      "23": "警觉型"
+    },
+    "verbs": {
+      "1": "眼尖",
+      "2": "较真",
+      "3": "实干",
+      "12": "保守",
+      "13": "周全",
+      "23": "警觉"
+    },
+    "adjectives": {
+      "1": "眼尖的",
+      "2": "较真的",
+      "3": "实干的",
+      "12": "保守的",
+      "13": "周全的",
+      "23": "警觉的"
+    }
+  },
+  "B": {
+    "categories": {
+      "D": "direction",
+      "M": "modeling",
+      "T": "tradeoff",
+      "V": "verification"
+    },
+    "pairs": {
+      "Dr": ["D", "T"],
+      "An": ["M", "V"]
+    },
+    "threshold": 2.0,
+    "high_rule": ">",
+    "missing_category": 0.0,
+    "adjectives": {
+      "Dr+An+": "统筹的",
+      "Dr+An-": "决断的",
+      "Dr-An+": "审慎的",
+      "Dr-An-": "灵性的"
+    }
+  },
+  "loop": {
+    "modes": {
+      "navigator": {"name": "领航员", "alias": "探路者", "short": "领航员", "adjective": "探路的"},
+      "deputy": {"name": "副驾驶", "alias": "搭子", "short": "搭子", "adjective": "协作的"},
+      "technician": {"name": "技师", "alias": "包工头", "short": "技师", "adjective": "执行的"},
+      "scholar": {"name": "学者", "alias": "课代表", "short": "学者", "adjective": "求知的"},
+      "autopilot": {"name": "自动驾驶", "alias": "甩手掌柜", "short": "甩手", "adjective": "托付的"},
+      "inspector": {"name": "验收员", "alias": "人肉 CI", "short": "官", "adjective": "验收的"}
+    }
+  },
+  "input": {
+    "families": {
+      "direction": "交代",
+      "evidence": "抓证",
+      "question": "追问",
+      "feedback": "反馈"
+    },
+    "tones": {
+      "calm": "冷静",
+      "urgent": "急迫",
+      "playful": "玩心"
+    },
+    "weather": {
+      "direction|calm": "人形需求文档",
+      "direction|urgent": "急急国王",
+      "direction|playful": "点子王",
+      "evidence|calm": "人形日志",
+      "evidence|urgent": "报错炮台",
+      "evidence|playful": "整活测试员",
+      "question|calm": "十万个为什么",
+      "question|urgent": "催更官",
+      "question|playful": "好奇宝宝",
+      "feedback|calm": "复核师",
+      "feedback|urgent": "差评师",
+      "feedback|playful": "气氛组"
+    },
+    "weather_short": {
+      "direction|calm": "文档",
+      "direction|urgent": "急急",
+      "direction|playful": "点子",
+      "evidence|calm": "日志",
+      "evidence|urgent": "炮台",
+      "evidence|playful": "整活",
+      "question|calm": "十万",
+      "question|urgent": "催更",
+      "question|playful": "好奇",
+      "feedback|calm": "复核",
+      "feedback|urgent": "差评",
+      "feedback|playful": "气氛"
+    },
+    "adjectives": {
+      "direction|calm": "明示的",
+      "direction|urgent": "催逼的",
+      "direction|playful": "随想的",
+      "evidence|calm": "据实的",
+      "evidence|urgent": "报急的",
+      "evidence|playful": "整活的",
+      "question|calm": "求问的",
+      "question|urgent": "催问的",
+      "question|playful": "好奇的",
+      "feedback|calm": "校核的",
+      "feedback|urgent": "责难的",
+      "feedback|playful": "调侃的"
+    }
+  },
+  "health": {
+    "categories": {
+      "one_pass": "一圈过",
+      "converge": "收敛",
+      "oscillate": "拉锯",
+      "stall": "掉线"
+    },
+    "adjectives": {
+      "one_pass": "顺遂的",
+      "converge": "收敛的",
+      "oscillate": "徘徊的",
+      "stall": "搁浅的"
+    }
+  },
+  "A_style": {
+    "name": "检查粒度（L1 代理）",
+    "source": "feedback",
+    "feedback_kinds": ["accept", "correct", "constrain"],
+    "detail_levels": ["outcome", "local", "item"],
+    "detail_weights": {
+      "outcome": 0,
+      "local": 0.5,
+      "item": 1
+    },
+    "evidence_values": ["none", "artifact", "criterion", "artifact+criterion"],
+    "threshold": 0.5,
+    "min_feedback": 5,
+    "levels": {
+      "coarse": "粗放",
+      "fine": "精细",
+      "unknown": "未定"
+    },
+    "words": {
+      "coarse": {
+        "Dr+An+": "草莽的",
+        "Dr+An-": "武断的",
+        "Dr-An+": "粗中有细的",
+        "Dr-An-": "野兽般的"
+      },
+      "fine": {
+        "Dr+An+": "织网的",
+        "Dr+An-": "精准的",
+        "Dr-An+": "绣花的",
+        "Dr-An-": "精灵般的"
+      }
+    }
+  },
+  "min_counts": {
+    "A": 4,
+    "B": 4,
+    "A_style": 5
+  }
+}
