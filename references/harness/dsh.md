@@ -49,9 +49,9 @@ python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 
 ## 5. 工具证据
 
-`tool/call` 记工具名与入参，`tool/result` 按「该 turn 内最近一个还没结果的调用」配对，结果文本从 `output / result / content / text / stdout / stderr / summary` 里兜底取，取不到就落整个 `data` 的 JSON。
+`tool/call` 的入参在 `arguments`（JSON 字符串），`tool/result` 的文本在 `data.message.content[].text`；工具结果按 `callId` 配对，找不到才退回「该 turn 内最近一个还没结果的调用」。`input/args`、`output/result` 等旧字段仍保留为兼容兜底。
 
-> ⚠ 这一段**没有用真实 DSH 会话验证过**（本机没有 DSH 数据），字段兜底逻辑是按 `method.md` §1.1 的通用要求写的。第一次在真数据上跑，请先看一眼 `tool_evidence[].result` 是不是可读；不可读就改 `result_text()` 里的键名顺序。
+> 已在 **DSH 0.3.0-rc.2** 的真实会话上验证（2026-12-16）：`tool/call.arguments` 能解析成入参，`tool/result.data.message.content` 能取出可读文本，并行工具按 `callId` 正确配对。若 DSH 以后改字段，先看 `tool_evidence[].result` 是否可读，再改 `export_dsh.py` 的 `result_text()`。
 
 ## 6. 和 Claude Code 适配器的差异
 
@@ -71,6 +71,6 @@ python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 
 ## 7. 已知限制
 
-- `tool/result` 的字段形态未在真实数据上验证（§5）。
+- 字段兼容以 **DSH 0.3.0-rc.2** 为准；更早的版本用旧 `input/output` 形态，适配器也保留了兜底。
 - `step/start`、`approval/*`、`deliverables/*` 目前只计数，不进 episode。要做「谁批准了什么」「交付是否被改回」，得再解析这几类事件。
 - 没有做 `~/.claude/history.jsonl` 那样的独立账本交叉校验 —— DSH 侧目前没有等价数据源，`injection_sources` 是唯一的复核入口。

@@ -212,7 +212,8 @@ def test_end_to_end_pipeline(tmp_path):
     assert metrics["raw"]["denominators"]["correction_rate"] == 50.0
 
     result = subprocess.run([sys.executable, str(REPO / "scripts" / "type_label.py"),
-                             str(metrics_path)], check=True, capture_output=True, text=True)
+                                str(metrics_path)], check=True, capture_output=True, text=True,
+                               encoding="utf-8")
     label = json.loads(result.stdout)
     assert label["character"]                       # A1×inspector 或 A12×inspector
     assert label["label"] == label["character"]     # A-style 未定 -> 不加风格词
@@ -258,7 +259,8 @@ def test_labels_without_episode_are_dropped_by_default(tmp_path):
         out = tmp_path / "metrics.json"
         result = subprocess.run([sys.executable, str(REPO / "scripts" / "aggregate_labels.py"),
                                  str(labels), "--episodes", str(episodes), "-o", str(out), *extra],
-                                check=True, capture_output=True, text=True)
+                                    check=True, capture_output=True, text=True,
+                                    encoding="utf-8")
         return result, json.loads(out.read_text(encoding="utf-8"))
 
     result, metrics = run()

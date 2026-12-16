@@ -90,6 +90,11 @@ def result_text(data, limit):
     """Best-effort tool/result payload; DSH 的结果字段没有统一形态。"""
     if not isinstance(data, dict):
         return clip(data, limit)
+    message = data.get("message")
+    if isinstance(message, dict):
+        text = block_text(message.get("content"))
+        if text.strip():
+            return clip(text.strip(), limit)
     for key in ("output", "result", "content", "text", "stdout", "stderr", "summary"):
         value = data.get(key)
         if isinstance(value, str) and value.strip():
@@ -177,15 +182,33 @@ def load_session(path: Path, opts) -> dict:
             if text:
                 turn["assistant"].append(text)
         elif rtype == "tool/call":
+            raw_input = data.get("input")
+            if raw_input is None:
+                raw_input = data.get("args")
+            if raw_input is None:
+                raw_input = data.get("arguments")
+            if isinstance(raw_input, str):
+                try:
+                    raw_input = json.loads(raw_input)
+                except json.JSONDecodeError:
+                    pass
+            if isinstance(raw_input, str):
+                input_text = raw_input
+            else:
+                input_text = json.dumps(raw_input or {}, ensure_ascii=False)
             turn["tools"].append({"name": data.get("name") or "unknown",
-                                  "input": clip(json.dumps(data.get("input") or data.get("args") or {},
-                                                           ensure_ascii=False), opts.max_cmd),
+                                  "callId": data.get("callId"),
+                                  "input": clip(input_text, opts.max_cmd),
                                   "result": None})
             stats["tool_calls"] += 1
         elif rtype == "tool/result":
             pending = [t for t in turn["tools"] if t["result"] is None]
             if pending:
-                pending[-1]["result"] = result_text(data, opts.max_result)
+                message = data.get("message") if isinstance(data.get("message"), dict) else {}
+                call_id = message.get("toolCallId") or data.get("callId")
+                target = next((t for t in pending if call_id and t.get("callId") == call_id), None)
+                target = target or pending[-1]
+                target["result"] = result_text(data, opts.max_result)
                 stats["tool_results"] += 1
             else:
                 stats["orphan_tool_results"] += 1

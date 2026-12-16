@@ -1,8 +1,9 @@
 """Tests for the DSH session adapter (`export_dsh.py`).
 
 DSH sessions are zstd-compressed JSONL: `{type, seq, time, data}` per line.
-The fixtures below are synthetic — they follow the event names in
-`references/method.md` §1.4, since there is no real DSH data on this machine.
+Fixtures follow the real DSH 0.3.0-rc.2 shapes: tool calls carry a JSON-string
+`arguments`, tool results live in `data.message.content`, and calls are paired
+by `callId`.
 """
 from __future__ import annotations
 
@@ -60,8 +61,14 @@ def rich_session():
         ev("user/message", 3, {"source": {"kind": "node-memory"},
                                "content": [{"type": "text", "text": "用户偏好：先看日志"}]}),
         assistant_message("先查日志", 4),
-        ev("tool/call", 5, {"name": "bash", "input": {"command": "tail -n 50 app.log"}}),
-        ev("tool/result", 6, {"output": "ValueError: bad chunk"}),
+        # DSH 0.3.0-rc.2 的真实形态：arguments 是 JSON 字符串，
+        # result 在 data.message.content[].text 里。
+        ev("tool/call", 5, {"name": "bash", "callId": "call-1",
+                            "arguments": "{\"command\": \"tail -n 50 app.log\"}"}),
+        ev("tool/result", 6, {"message": {
+            "role": "tool", "toolCallId": "call-1",
+            "content": [{"type": "text", "text": "ValueError: bad chunk"}],
+        }}),
         ev("turn/end", 7, {"turn": "t1"}),
         ev("turn/start", 8, {"turn": "t2"}),
         user_message("断言写错了，改成校验状态码", 9, time="2026-12-01T00:05:00Z"),
@@ -107,6 +114,30 @@ def test_turn_start_grouping_and_tool_evidence(tmp_path):
     evidence = second["tool_evidence"]
     assert evidence[0]["name"] == "bash"
     assert evidence[0]["result"] == "ValueError: bad chunk"
+
+
+def test_parallel_tool_results_pair_by_call_id(tmp_path):
+    records = [
+        ev("turn/start", 1, {"turn": "t1"}),
+        user_message("先读两份文件", 2),
+        ev("tool/call", 3, {"name": "read", "callId": "call-a", "arguments": "{}"}),
+        ev("tool/call", 4, {"name": "read", "callId": "call-b", "arguments": "{}"}),
+        ev("tool/result", 5, {"message": {
+            "role": "tool", "toolCallId": "call-b",
+            "content": [{"type": "text", "text": "B"}],
+        }}),
+        ev("tool/result", 6, {"message": {
+            "role": "tool", "toolCallId": "call-a",
+            "content": [{"type": "text", "text": "A"}],
+        }}),
+        ev("turn/end", 7, {"turn": "t1"}),
+        ev("turn/start", 8, {"turn": "t2"}),
+        user_message("然后呢", 9),
+        ev("turn/end", 10, {"turn": "t2"}),
+    ]
+    doc = dsh.load_session(build(records, tmp_path, name="pair"), opts())
+    evidence = doc["episodes"][1]["tool_evidence"]
+    assert [e["result"] for e in evidence] == ["A", "B"]
 
 
 def test_agent_mode_all_restores_legacy_behaviour(tmp_path):
@@ -165,6 +196,6 @@ def test_inventory_cli(tmp_path):
     result = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "export_dsh.py"),
          str(tmp_path / "alpha"), "--inventory"],
-        check=True, capture_output=True, text=True)
+        check=True, capture_output=True, text=True, encoding="utf-8")
     assert "TOTAL" in result.stdout
     assert "2" in result.stdout            # human inputs

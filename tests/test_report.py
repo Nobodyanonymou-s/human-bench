@@ -160,8 +160,9 @@ def test_cli_writes_report(tmp_path):
                             encoding="utf-8")
     out = tmp_path / "report.md"
     result = subprocess.run([sys.executable, str(REPO / "scripts" / "report.py"),
-                             str(metrics_path), "-o", str(out)],
-                            check=True, capture_output=True, text=True)
+                                str(metrics_path), "-o", str(out)],
+                                check=True, capture_output=True, text=True,
+                                encoding="utf-8")
     assert "report ->" in result.stderr
     text = out.read_text(encoding="utf-8")
     assert "留 4 处分析说明" in result.stderr
