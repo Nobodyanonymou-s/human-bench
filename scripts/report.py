@@ -197,7 +197,7 @@ def render_track_a(metrics):
     return lines
 
 
-def render_track_b(metrics):
+def render_track_b(metrics, inventory=None):
     b = metrics.get("B_detail")
     lines = ["", "## 轨道 B：Agent 评（难测项）", ""]
     if not b:
@@ -220,7 +220,16 @@ def render_track_b(metrics):
         lines.append(f"- ⚠ 阈值退化为 0（多数会话没有 B 条目）：此时 `+ / -` 只表示"
                      f"「有没有条目」，不表示强弱，别拿这个象限当结论。")
     lines.append(f"- changed_plan：{dist(b.get('changed_plan'))}")
-    lines.append(f"- 人工抽检：{DASH}（要人来做；建议抽 10–20% 或至少 10 条，记一致率）")
+    review = metrics.get("review") or (inventory or {}).get("review")
+    if review:
+        who = review.get("reviewer") or "复核"
+        lines.append(f"- {who}：抽 {review.get('sample_size')} 条，完全一致 "
+                     f"{review.get('exact_agreement')}%、分级一致（含差一档）"
+                     f"{review.get('graded_agreement')}%；分歧 "
+                     f"{len(review.get('disagreements') or [])} 处"
+                     + (f"（{review.get('note')}）" if review.get("note") else ""))
+    else:
+        lines.append(f"- 人工抽检：{DASH}（要人来做；建议抽 10–20% 或至少 10 条，记一致率）")
     return lines
 
 
@@ -337,7 +346,7 @@ def render(metrics, inventory=None, cfg=None, characters=None):
     lines += render_header(metrics, inventory, label)
     lines += render_overall(metrics, inventory)
     lines += render_track_a(metrics)
-    lines += render_track_b(metrics)
+    lines += render_track_b(metrics, inventory)
     lines += render_backfill(metrics)
     lines += render_typing(label, metrics)
     lines += render_analysis_slots(metrics, inventory)
@@ -354,11 +363,15 @@ def main():
     parser.add_argument("--inventory", type=Path, help="export_claude_code.py --inventory --json 的输出")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--characters", type=Path, default=DEFAULT_CHARACTERS)
+    parser.add_argument("--review", type=Path,
+                        help="sample_review.py --score-out 的汇总，用来填人工抽检一行")
     parser.add_argument("-o", "--out", type=Path, help="输出路径；缺省打印到 stdout")
     args = parser.parse_args()
 
     metrics = load_json(args.metrics)
     inventory = load_json(args.inventory) if args.inventory else None
+    if args.review:
+        metrics["review"] = load_json(args.review)
     text = render(metrics, inventory, load_json(args.config), load_json(args.characters))
     if args.out:
         args.out.write_text(text, encoding="utf-8")

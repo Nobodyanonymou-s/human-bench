@@ -176,3 +176,19 @@ def test_phantom_labels_are_flagged_in_report():
     text = rp.render(metrics, INVENTORY, CFG, CHARACTERS)
     assert "条标注对不上任何 episode" in text
     assert "照样进了分子" in text
+
+
+def test_review_summary_renders_in_report():
+    metrics = metrics_for(rich_rows())
+    metrics["review"] = {"sample_size": 10, "exact_agreement": 70.0, "graded_agreement": 80.0,
+                         "reviewer": "Agent 自检（复算，非人工抽检）",
+                         "disagreements": [{"field": "human_kind"}], "note": "改判 2 条已回填"}
+    text = rp.render(metrics, INVENTORY, CFG, CHARACTERS)
+    assert "Agent 自检（复算，非人工抽检）：抽 10 条，完全一致 70.0%" in text
+    assert "分级一致（含差一档）80.0%" in text
+    assert "改判 2 条已回填" in text
+
+
+def test_missing_review_leaves_placeholder():
+    text = rp.render(metrics_for(rich_rows()), INVENTORY, CFG, CHARACTERS)
+    assert "人工抽检：—" in text
