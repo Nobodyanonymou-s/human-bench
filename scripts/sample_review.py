@@ -265,7 +265,7 @@ def main():
 
     out_json = args.out_json or Path("review.json")
     out_sheet = args.out_sheet or Path("review.md")
-    items = build_sheet(sample, episodes, inventory, out_sheet, out_sheet and out_json)
+    items = build_sheet(sample, episodes, inventory, out_sheet, out_json)
     print(f"抽检 {len(items)} 条 -> {out_sheet} / {out_json}", file=sys.stderr)
     print("填 reviewer_* 字段后跑：python scripts/sample_review.py --score " + str(out_json),
           file=sys.stderr)
