@@ -45,6 +45,7 @@ scripts/
   aggregate_labels.py          标注 → metrics（分母 / 率 / N / 逐会话）
   type_label.py                metrics → 分型与 label
   report.py                    metrics → 报告骨架（数字自动填，分析说明留给 Agent）
+  sample_review.py             分层抽样出复核表 + 算一致率（method.md §3.3）
   a_style.py                   L1 标注 → A-style
 tests/                         pytest；两个适配器 + 全链路
 ```
@@ -89,8 +90,14 @@ python scripts/export_dsh.py session.v4.jsonl.zstd -o episodes.json    # DSH
 python scripts/aggregate_labels.py labels.json --episodes episodes.json -o metrics.json
 python scripts/type_label.py metrics.json
 
-# 5) 出报告骨架：数字和表格脚本填，分析说明留给你（Agent）写
-python scripts/report.py metrics.json --inventory inventory.json -o report.md
+# 5) 抽检：分层抽样出复核表，人填完算一致率
+python scripts/sample_review.py labels.json --episodes episodes.json --size 10 \
+    --out-sheet review.md --out-json review.json
+python scripts/sample_review.py --score review.json --score-out review-score.json
+
+# 6) 出报告骨架：数字和表格脚本填，分析说明留给你（Agent）写
+python scripts/report.py metrics.json --inventory inventory.json \
+    --review review-score.json -o report.md
 ```
 
 跨会话整体分析：`aggregate_labels.py labels.json --episodes episodes.json --by-session --cohort median -o metrics.json`。
@@ -118,6 +125,8 @@ python -m pytest tests -q
 - `references/type-system.md` / `references/naming-system.md`：类型与命名
 - `references/characters.md`：36 个角色的可读表
 - `references/a-style.md`：L1 代理与 8 风格词
+
+## 边界
 
 - A/B/A-style 目前主要来自 AI 标注，需要本人 taste 复核；`positive` 只是会话内验收，不等于长期有效。
 - A-style 量的是反馈表达粒度，不是实际打开了多少 diff、复跑了多少测试。

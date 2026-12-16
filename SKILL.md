@@ -19,6 +19,7 @@ description: 分析人机协作会话记录，计算「超越 Agent」的 A 族�
 - `references/harness/dsh.md` + `scripts/export_dsh.py`：DSH 的会话路径、`source.kind` 白名单、`turn/start` 切分；需要 `zstandard`。
 - `scripts/aggregate_labels.py`：把标注结果（A/B/A-style/loop）聚合成 metrics JSON，并算出报告要的原始率与 N。
 - `scripts/report.py`：从 metrics 出报告骨架，数字与表格自动填，分析说明留空槽给 Agent。
+- `scripts/sample_review.py`：按会话分层抽样出复核表，回收后算一致率（一致 / 差一档 / 不一致）。
 - `scripts/type_label.py` + `data/type-config.json` + `data/characters.json`：由 metrics JSON 算主型、B、A-style、最终 label。
 - `scripts/a_style.py`：由 L1 反馈标注算 A-style。
 
@@ -43,8 +44,14 @@ python scripts/export_dsh.py <会话.v4.jsonl.zstd> -o episodes.json
 python scripts/aggregate_labels.py labels.json --episodes episodes.json -o metrics.json
 # 4) 出类型与角色
 python scripts/type_label.py metrics.json
-# 5) 出报告骨架：数字自动填，分析说明由 Agent 写
-python scripts/report.py metrics.json --inventory inventory.json -o report.md
+# 5) 抽检：出复核表 -> 人填 reviewer_* -> 算一致率
+python scripts/sample_review.py labels.json --episodes episodes.json \
+    --inventory inventory.json --size 10 --out-sheet review.md --out-json review.json
+python scripts/sample_review.py --score review.json --score-out review-score.json --reviewer "人工抽检"
+
+# 6) 出报告骨架：数字自动填（含抽检一行），分析说明由 Agent 写
+python scripts/report.py metrics.json --inventory inventory.json \
+    --review review-score.json -o report.md
 ```
 
 ## 1. 取数与过滤
@@ -94,7 +101,8 @@ python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 按 `method.md` §3.1 的提示词：只入「真的改变了目标、口径、计划或判断」的输入；给 `direction / modeling / tradeoff / verification` 之一打分（0/1/2）+ evidence + changed_plan + assumptions + agent_default_guess + confidence + outcome。
 
 - 轻量模式（只跑 category/score/confidence/outcome）要在报告里写明，不能把 assumptions 的占位当结论。
-- 抽 10–20% 人工复核；低置信必看。
+- 抽 10–20% 人工复核（`sample_review.py` 分层抽样 + 打分）；低置信必看，用 `--force sid:seq` 强制纳入。
+- **标注者和复核者最好不是同一个 Agent**；只能自检时要在报告里写明「自检，非人工抽检」。
 - B 分是「决策记录质量」，不是「方向最终对不对」；结果对不对要靠 outcome 回填。
 
 ## 4. 主型、B 与最终 label
