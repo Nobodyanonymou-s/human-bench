@@ -67,3 +67,24 @@ def test_sheet_and_json_round_trip(tmp_path):
     assert "☐ 一致" in text
     assert json.loads(out.read_text(encoding="utf-8"))[0]["labels"]["human_kind"] == "correct"
     assert set(items[0]["reviewer"]) == {f"reviewer_{f}" for f in sr.FIELDS}
+
+
+def test_whole_row_rejection_is_recorded():
+    """复核者可以整条否掉（「这条不该进 B 表」），判决不落在单个字段上。"""
+    items = [{"n": 1, "sid": "s1", "seq": 1,
+              "labels": {"human_kind": "question", "category": "tradeoff", "score": 1},
+              "reviewer_human_kind": "question", "reviewer_category": None, "reviewer_score": None,
+              "reviewer_verdict": "mismatch", "reviewer_note": "移出 B 表：是评价不是决策记录"}]
+    text, verdicts, summary = sr.score(items)
+    assert verdicts["mismatch"] == 1
+    assert summary["disagreements"][0]["field"] == "(整条)"
+    assert "移出 B 表" in summary["disagreements"][0]["reviewer"]
+
+
+def test_outcome_and_changed_plan_are_scored():
+    items = [{"n": 1, "sid": "s1", "seq": 1,
+              "labels": {"outcome": "never_landed", "changed_plan": "yes"},
+              "reviewer_outcome": "unknown", "reviewer_changed_plan": "yes"}]
+    text, verdicts, summary = sr.score(items)
+    assert summary["per_field"]["outcome"]["mismatch"] == 1
+    assert summary["per_field"]["changed_plan"]["agree"] == 1

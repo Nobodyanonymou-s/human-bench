@@ -36,6 +36,8 @@ FIELDS = {
     "category": ("exact", None),
     "score": ("ordinal", [0, 1, 2]),
     "confidence": ("exact", None),
+    "changed_plan": ("exact", None),
+    "outcome": ("exact", None),
     "detail_level": ("ordinal", ["outcome", "local", "item"]),
     "evidence": ("ordinal", ["none", "criterion", "artifact", "artifact+criterion"]),
     "loop_mode": ("exact", None),
@@ -144,6 +146,7 @@ def score(items):
     disagreements = []
     for item in items:
         row_worst = "agree"
+        row_fields = []
         for field, (kind, order) in FIELDS.items():
             mine = norm(item["labels"].get(field))
             theirs = norm(item.get(f"reviewer_{field}"))
@@ -163,11 +166,19 @@ def score(items):
             if rank[row_outcome] > rank[row_worst]:
                 row_worst = row_outcome
             if outcome != "agree":
+                row_fields.append(field)
                 disagreements.append({"n": item["n"], "sid": str(item["sid"])[:8],
                                       "seq": item["seq"], "field": field,
                                       "mine": item["labels"].get(field),
                                       "reviewer": item.get(f"reviewer_{field}")})
-        verdicts[item.get("reviewer_verdict") or row_worst] += 1
+        # 复核者可以整条否掉（如「这条不该进 B 表」），这种判决不落在单个字段上
+        verdict = item.get("reviewer_verdict") or row_worst
+        rank_verdict = {"agree": 0, "off_by_one": 1, "mismatch": 2}
+        if rank_verdict.get(verdict, 0) > rank_verdict[row_worst] and not row_fields:
+            disagreements.append({"n": item["n"], "sid": str(item["sid"])[:8],
+                                  "seq": item["seq"], "field": "(整条)",
+                                  "mine": "保留", "reviewer": item.get("reviewer_note") or verdict})
+        verdicts[verdict] += 1
 
     total = len(items)
     judged = sum(verdicts.values())
