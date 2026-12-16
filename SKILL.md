@@ -1,6 +1,6 @@
 ---
 name: human-bench
-description: 分析人机协作会话记录，计算「超越 Agent」的 A 族纠正/验证指标与 B 族方向/建模/取舍/验证评分，生成会话评测报告与角色命名；含 A-style（粗放/精细）L1 检查粒度代理、A-style×B 8 个风格词。用户要分析 DSH 或其它 harness 的历史会话、问“我的纠正率/人类 bench/超越 Agent”、要做 A/B 分型、循环模式、输入气象、A-style 或角色命名时使用；也支持已有 A/B 指标、只要类型和 label 的轻量路径。
+description: 分析人机协作会话记录，计算「超越 Agent」的 A 族纠正/验证指标与 B 族方向/建模/取舍/验证评分，生成会话评测报告与角色命名；含 A-style（粗放/精细）L1 检查粒度代理、A-style×B 8 个风格词。用户要分析 Claude Code（~/.claude/projects 会话）、DSH 或其它 harness 的历史会话、问“我的纠正率/人类 bench/超越 Agent”、要做 A/B 分型、循环模式、输入气象、A-style 或角色命名时使用；也支持已有 A/B 指标、只要类型和 label 的轻量路径。
 ---
 
 # Human bench：会话记录测评 + 协作角色
@@ -15,7 +15,10 @@ description: 分析人机协作会话记录，计算「超越 Agent」的 A 族�
 - `references/characters.md`：36 个 A×loop 主型的固定角色名与一句描述。
 - `references/loop-and-input.md`：loop 六模式；input/health 的口径（目前不进入 label）。
 - `references/a-style.md`：A-style（粗放/精细）的 L1 文本代理、标注口径与 8 个 B 组合词。
-- `scripts/export_episodes.py`：DSH 的 turn-aware 导出；其它 harness 按 `method.md` §1 换读取和字段映射。
+- `references/harness/claude-code.md` + `scripts/export_claude_code.py`：Claude Code 的会话路径、真人输入判定、turn 切分与工具证据；`~/.claude/projects` 直接可跑。
+- `references/harness/dsh.md` + `scripts/export_dsh.py`：DSH 的会话路径、`source.kind` 白名单、`turn/start` 切分；需要 `zstandard`。
+- `scripts/aggregate_labels.py`：把标注结果（A/B/A-style/loop）聚合成 metrics JSON，并算出报告要的原始率与 N。
+- `scripts/report.py`：从 metrics 出报告骨架，数字与表格自动填，分析说明留空槽给 Agent。
 - `scripts/type_label.py` + `data/type-config.json` + `data/characters.json`：由 metrics JSON 算主型、B、A-style、最终 label。
 - `scripts/a_style.py`：由 L1 反馈标注算 A-style。
 
@@ -29,17 +32,51 @@ description: 分析人机协作会话记录，计算「超越 Agent」的 A 族�
 | 只有几个用户数据、要排分布 | 先收 cohort 的 Dr/An 阈值（中位数/三分位），再批量算；不要用单会话 2.0 阈值直接排名 |
 | 要「整体 / 跨会话汇总」 | 按 §5.1 先在原始输入层聚合 A/B/A-style/loop，再出整体 label；整体原始指标先写，逐会话表只作附录 |
 
+脚本链路（两个 harness 都一样，只有第一步不同）：
+
+```bash
+# 1) 导出 + 清单（Claude Code / DSH 二选一）
+python scripts/export_claude_code.py ~/.claude/projects/<project> -o episodes.json --inventory --json > inventory.json
+python scripts/export_dsh.py <会话.v4.jsonl.zstd> -o episodes.json
+# 2) 标注：把 episodes.json 连同 §2 / §3.1 / §8 的提示词交给 Agent，逐条填字段
+# 3) 聚合成分母收紧后的 metrics（含报告要的原始率与 N）
+python scripts/aggregate_labels.py labels.json --episodes episodes.json -o metrics.json
+# 4) 出类型与角色
+python scripts/type_label.py metrics.json
+# 5) 出报告骨架：数字自动填，分析说明由 Agent 写
+python scripts/report.py metrics.json --inventory inventory.json -o report.md
+```
+
 ## 1. 取数与过滤
 
-- DSH 会话通常在 `~/.dsh/sessions/<workspace>/session-<id>/session.v4.jsonl.zstd`。
-- 导出：
+**先按 harness 取用**：两个现成适配器，输出同一套 episode 字段，后面的标注/算率/命名/报告完全复用。只用其中一个 harness 就只读对应那行。
 
-  ```bash
-  python scripts/export_episodes.py <会话.jsonl.zstd> <episodes.json>
-  ```
+| harness | 会话在哪 | 适配器 | 细节文档 |
+|---|---|---|---|
+| Claude Code | `~/.claude/projects/<cwd-slug>/<session-id>.jsonl` | `scripts/export_claude_code.py` | `references/harness/claude-code.md` |
+| DSH | `~/.dsh/sessions/<workspace>/session-<id>/session.v4.jsonl.zstd` | `scripts/export_dsh.py` | `references/harness/dsh.md` |
+| 其它 harness | — | 照 `method.md` §1 写一个适配器 | `method.md` §1.1 / §1.3 |
 
-- **必须只留真人输入**：看消息来源（`source.kind` 等），不能只看 `role=user`；记忆、runtime-context、skill-catalog、schedule、time-context 都是注入。实测一条长会话里 70% 以上的 `user/message` 可能是注入。
-- **必须按 turn/thread 切**：不要用「最近一条 assistant 文本」当 `agent_before`；定时记忆整理/夜读会把真正回答顶掉。导出脚本已按 `turn/start` 分组，`agent_before` 取上一个含真人输入的 turn，另带 `agent_after` / `tools_after`。
+```bash
+# Claude Code（明文 JSONL，无需额外依赖）
+python scripts/export_claude_code.py --inventory --since 30d                     # 先看有什么会话
+python scripts/export_claude_code.py ~/.claude/projects/<project> -o episodes.json
+
+# DSH（zstd 压缩，需要 pip install zstandard）
+python scripts/export_dsh.py ~/.dsh/sessions/<workspace> --inventory
+python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
+```
+
+两个适配器共同守的两条底线（**不能省**）：
+
+- **必须只留真人输入**：看消息来源，不能只看 `role=user`。
+  - Claude Code 是**排除法**：`toolUseResult` 是工具结果、`isMeta` 是元消息、`<system-reminder>` / `<command-*>` 是注入、`attachment` 整类都是注入；**排队消息只存在 `attachment{type:"queued_command", commandMode:"prompt"}` 里**，漏了就会少算真人输入。`/clear` `/model` 这类 UI 命令不算，`/review` 这类技能命令算。
+  - DSH 是**白名单**：`data.source.kind == "user"` 才算，其余（node-memory、agent-instructions、runtime-context、skill-catalog、time-context…）全是注入。实测一条长会话里 70% 以上的 `user/message` 可能是注入。
+  - 交叉校验：Claude Code 拿 `~/.claude/history.jsonl`（人敲的每一行）；DSH 侧没有等价账本，只能看 `injection_sources` 有没有误杀。`session_only` 必须为 0。
+- **必须按 turn/thread 切**：不要用「最近一条 assistant 文本」当 `agent_before`。
+  - Claude Code 按 `promptId` 切；带新 `promptId` 的注入（后台任务通知）会把 Agent 的输出顶到最后一段，适配器把它放进 `agent_side_before`，不占用 `agent_before`。
+  - DSH 按 `turn/start` 切；定时记忆整理/夜读同样会顶掉真正回答。
+  - compaction / 长间断之后「前」不可信：Claude Code 适配器标 `boundary`（compaction）与 `gap_hours`（`--max-gap` 可断开）。
 - 其它 harness 至少归一成：`seq / time / turn / user / agent_before / tools / agent_after / tools_after`。
 
 ## 2. A 族（纠正/验证）
@@ -50,6 +87,7 @@ description: 分析人机协作会话记录，计算「超越 Agent」的 A 族�
 - **主看 `self_check = ran_and_missed`**：人纠正发生在「Agent 跑了验证但仍漏」的比例。
 - `positive` 只证明「改完测试绿/验收过」，叫**实现验收率**，不要叫有效纠正率。
 - 算率时同时报 N（真人输入数、非 style 纠正数、候选纠正数）；不要把 `ran_and_missed / 纠正` 说成「拦下了多少缺陷」。
+- 标注结果交给 `aggregate_labels.py` 聚合：它同时算分母（真人输入 / 可纠正输入 / 候选纠正）与各率（纠正率、实现验收率、有效纠正率、误纠率、超越率、兜底率），逐项带 N。`human_kind` 用 `new/correct/question/accept/constrain` 之外的值（如 `confirm`、`chitchat`、`other`）就表示这条不进分母。
 
 ## 3. B 族（方向/建模/取舍/验证）
 
@@ -98,6 +136,8 @@ python scripts/type_label.py metrics.json
 python scripts/type_label.py metrics.json --a-style-json astyle-result.json
 ```
 
+这份 metrics 通常由 `aggregate_labels.py` 从标注结果生成，不用手写；跨会话整体分析加 `--by-session --cohort median`，逐会话表与相对阈值一起出。
+
 输出：`label`、`character`、`character_description`、`style_word`、`main_code`、`subtype_code`、`formal_code`、`A`、`B`、`A_style`、`loop`、`input`、`health`、`provisional`。`provisional=true` 时在报告里写「小样本/某段缺数据」。
 
 ### Dr/An 分型集中
@@ -110,13 +150,29 @@ python scripts/type_label.py metrics.json --a-style-json astyle-result.json
 
 ## 5. 写报告
 
-沿用 `method.md` §4 的模板，但把「实现验收率」和「有效纠正率」分开；A 族当前主指标写 `self_check=ran_and_missed`。报告最后单独一节：
+**先跑脚本，再写叙述**：`scripts/report.py` 按 `method.md` §4 的模板把所有能算的都填好（配置、整体原始指标、A 族各率与 N、B 族各类 n+均分+低置信、A-style、loop 分布、角色命名、逐会话附录），并在口径不一致、阈值退化、样本不足处自动打 ⚠。
+
+```bash
+python scripts/export_claude_code.py --inventory --json > inventory.json
+python scripts/report.py metrics.json --inventory inventory.json -o report.md
+```
+
+然后由你（Agent）填「分析说明」的 4 个空槽：取数与过滤 / 轨道 A / 轨道 B / 角色命名与边界。
+
+- 数字全部引用上文，**不要重算**，也不要改脚本填的格子（要改就重跑脚本）。
+- 结论要指向具体格子：哪一格能证明、哪几格不能。
+- 把「实现验收率」和「有效纠正率」分开说；A 族当前主指标写 `self_check=ran_and_missed`。
+- 槽里的 `⚠` 与 `provisional` 必须在叙述里接住，不能跳过。
+
+报告里的角色命名一节长这样（脚本填）：
 
 ```markdown
 ## 角色命名
 
-**织网的试吃员**：A3 实干的 × inspector 验收的；风格词来自精细×统筹。一句话描述（可用 characters.json 的 description；补上 A-style 的依据）。
-（小样本/未校准的说明；Dr=…，An=…，阈值=…）
+- **织网的试吃员**：`A3×inspector` × `fine×Dr+An+`
+- 主型：实干的 × 验收的；A 份额 …（n=…，single）
+- 风格词：**织网的** = 精细 × 统筹的（fine_score=…，n=…）
+- 一句话：不在实验室，端到真实餐桌上一口口试，按实际口感决定收不收。
 ```
 
 label 是角色命名，不替代指标，也不是人格/能力判定。
@@ -132,6 +188,23 @@ label 是角色命名，不替代指标，也不是人格/能力判定。
 - **label**：照常 `风格词 + 主型角色`；整体结果必须先写，逐会话表只能作为附注。
 - **原始统计也整体**：报告开头先给整体取数/过滤（会话数、真人输入、注入、events、tool calls）、A 计数与比例、B 各类 n+均分、A-style 的 detail/evidence/fine_score、loop 加权占比；逐会话原始表只能放附录。
 - 边界照实标：aggregate 后 A/B/A-style 的样本量、阈值边界、是否未校准。
+
+多会话时脚本这么走（`aggregate_labels.py` 就是按上面这几条实现的）：
+
+```bash
+# 一次导出全部会话，episodes 带 sid；要逐会话文件就换 --out-dir
+python scripts/export_claude_code.py ~/.claude/projects -o episodes.json
+python scripts/export_claude_code.py --inventory --json --since 90d > inventory.json   # 整体原始指标
+
+# 全部会话的标注放一个目录，整体 + 逐会话附录 + 相对阈值一次出
+python scripts/aggregate_labels.py labels/ --episodes episodes.json \
+    --by-session --cohort median -o metrics.json
+python scripts/type_label.py metrics.json
+```
+
+- 整体指标是**原始行合并**算出来的，逐会话表在同一份 metrics 的 `sessions` 里，只能当附注。
+- loop 若按会话给（而不是逐条标），用 `--loop-file sid→mode`；配合 `--episodes` 会按 episode 数加权，`loop.weighting` 写明用的是哪种权重。
+- 单人跨会话的 `--cohort median` 拿**会话**当 cohort 单位，只能看分布形态；跨人比较要按人分组，别拿会话数当人数。
 
 ## 6. loop 与 input/health
 

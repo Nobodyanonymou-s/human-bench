@@ -198,20 +198,8 @@ def style_word_for(cfg, a_style, b):
     return cfg.get("A_style", {}).get("words", {}).get(code, {}).get(b["key"])
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("metrics")
-    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
-    parser.add_argument("--characters", type=Path, default=DEFAULT_CHARACTERS)
-    parser.add_argument("--a-style-json", type=Path,
-                        help="optional output of a_style.py; its overall result is used as A-style")
-    args = parser.parse_args()
-
-    cfg = load_json(args.config)
-    characters = load_json(args.characters)
-    a_style_doc = load_json(args.a_style_json) if args.a_style_json else None
-    metrics = load_json(args.metrics)
-
+def compute(metrics, cfg, characters, a_style_doc=None):
+    """Metrics document -> typing result (the same dict the CLI prints)."""
     a = a_type(a_counts(metrics, cfg), cfg)
     b = None
     b_n = None
@@ -298,7 +286,24 @@ def main():
         "health": health,
         "note": "主型 = A×loop，查 data/characters.json；风格词 = A-style×B，来自 A_style.words。input/health 不进入 label。",
     }
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("metrics")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--characters", type=Path, default=DEFAULT_CHARACTERS)
+    parser.add_argument("--a-style-json", type=Path,
+                        help="optional output of a_style.py; its overall result is used as A-style")
+    args = parser.parse_args()
+
+    cfg = load_json(args.config)
+    characters = load_json(args.characters)
+    a_style_doc = load_json(args.a_style_json) if args.a_style_json else None
+    metrics = load_json(args.metrics)
+
+    print(json.dumps(compute(metrics, cfg, characters, a_style_doc), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

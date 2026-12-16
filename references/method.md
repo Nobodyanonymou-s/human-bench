@@ -7,7 +7,7 @@
 不同 harness 只差「怎么把会话导出来」；分析口径不变。
 
 1. **找到会话源**：本地会话日志、导出的 JSON/JSONL、数据库或 API 都行。要能按时间顺序拿到：真人输入、Agent 输出、工具调用/结果；没有这三样，至少也要有前两样，工具证据可以先用工具名代替。
-2. **归一成 episode**：写一个适配脚本，把 harness 自己的事件名映射成同一套字段，导出 `episodes.json`。每条至少：`seq`、`time`、`user`、`agent_before`、`tools`；能拿到更好的是 `agent_after`、`tool_evidence`（命令 + 退出码/结果摘要）、`turn`。参考 schema 与切分见第 1 节。DSH 的现成脚本在 §5，其他 harness 只需替换读取和字段映射。
+2. **归一成 episode**：写一个适配脚本，把 harness 自己的事件名映射成同一套字段，导出 `episodes.json`。每条至少：`seq`、`time`、`user`、`agent_before`、`tools`；能拿到更好的是 `agent_after`、`tool_evidence`（命令 + 退出码/结果摘要）、`turn`。参考 schema 与切分见第 1 节。Claude Code 与 DSH 的现成适配器见 §5，其他 harness 只需替换读取和字段映射。
 3. **交给评测**：把 `episodes.json` 和下面「Agent 评测提示词」一起发给 Agent；按第 4 节模板汇总。
 
 关键不是日志格式，而是**分清谁说的**：只保留真人输入，系统提示、记忆、检索、技能目录、运行时上下文、工具说明一律不算人。只按 `role=user` 过滤通常不够——很多 harness 把注入也标成 user。
@@ -58,7 +58,27 @@
 | 人审 | `approval/asked`、`approval/decided` |
 | 交付 / 改动 | `deliverables/presented`、`workspace/changes` |
 
-DSH 会话文件是 zstd 压缩 JSONL，按 `seq` 排序，每条 `{type, seq, time, data}`；可直接用 §5 脚本导出。其他 harness 按 1.1 归一即可。DSH 的 `user/message` 里，`data.source.kind` 区分 `user` 与 `node-memory`、`agent-instructions`、`runtime-context`、`skill-catalog`、`time-context` 等注入。
+DSH 会话文件是 zstd 压缩 JSONL，按 `seq` 排序，每条 `{type, seq, time, data}`；可直接用 §5 的适配器导出。其他 harness 按 1.1 归一即可。DSH 的 `user/message` 里，`data.source.kind` 区分 `user` 与 `node-memory`、`agent-instructions`、`runtime-context`、`skill-catalog`、`time-context` 等注入。操作细节（依赖、清单、已知限制）见 [`harness/dsh.md`](harness/dsh.md)。
+
+### 1.5 Claude Code 映射（第二个现成例子）
+
+会话在 `~/.claude/projects/<cwd-slug>/<session-id>.jsonl`，一行一个 JSON 对象，字段直接挂在记录上（没有 `data` 包一层）。
+
+| 通用概念 | Claude Code 记录 |
+|---|---|
+| 真人输入 | `type=user` 且：无 `toolUseResult`、非 `isMeta`、非 `isSidechain`、文本不以注入标签开头；**排队消息在 `attachment{type:"queued_command", commandMode:"prompt"}` 里** |
+| Agent 输出 | `type=assistant` 的 `message.content`（`text` / `thinking` / `tool_use`） |
+| 工具调用 / 结果 | `content[].tool_use` ↔ 下一条 `type=user` 的 `tool_result`（`tool_use_id` 配对，另有 `sourceToolAssistantUUID`） |
+| 轮次 | `promptId`（一次用户提交一个）；`type=system` 的 `subtype=compact_boundary` 是上下文断点 |
+| 人审 | `permission-mode` / `mode` 记录、`AskUserQuestion` 的 `toolUseResult.answers` |
+| 交付 / 改动 | `Edit`/`Write` 的 `structuredPatch`、`file-history-*` |
+
+注入形态比 DSH 更杂：工具结果、元消息（`isMeta`）、`<system-reminder>`、斜杠命令、整类 `attachment`（token 提醒、技能清单、后台通知）都不算人说的话。完整判定顺序、工具结果字段表和本机实测数字见 [`claude-code.md`](harness/claude-code.md)。
+
+```bash
+python scripts/export_claude_code.py --inventory --since 30d                        # 先看有什么
+python scripts/export_claude_code.py ~/.claude/projects/-home-armstrong -o episodes.json
+```
 
 ## 2. 轨道 A：纠正率族（手标 + 脚本计数）
 
@@ -176,6 +196,8 @@ DSH 会话文件是 zstd 压缩 JSONL，按 `seq` 排序，每条 `{type, seq, t
 
 ## 4. 汇总模板
 
+> `scripts/report.py` 会把下面这个模板里能算的都填好（含每个率的 N），分析说明留空给 Agent 写。
+
 ```text
 # 会话评测报告（日期 / 项目 / 模型 / 工具版本）
 - 配置：harness / model / tools / plugins / skills / sandbox
@@ -213,67 +235,36 @@ DSH 会话文件是 zstd 压缩 JSONL，按 `seq` 排序，每条 `{type, seq, t
 - 缺 A-style 或 B 时只写主型角色；input/health 不进入 label
 ```
 
-## 5. 导出脚本（DSH 参考）
+## 5. 现成适配器
 
-下面脚本把 DSH 事件名映射成第 1 节的 episode 字段；其他 harness 替换读取与过滤，输出字段不变。**必须按 turn 切**：只按「最后一条 assistant 文本」抓 `agent_before` 会被会话里的定时记忆整理/夜读产出顶掉。
+两个 harness 的适配器已经写好，输出同一套 episode 字段；这里不再贴代码副本，避免和脚本漂移。
 
-```python
-import io, json, sys
-import zstandard as zstd
+| harness | 适配器 | 会话位置 | 说明 |
+|---|---|---|---|
+| Claude Code | `scripts/export_claude_code.py` | `~/.claude/projects/<cwd-slug>/<session-id>.jsonl` | 明文 JSONL，无额外依赖；[`harness/claude-code.md`](harness/claude-code.md) |
+| DSH | `scripts/export_dsh.py` | `~/.dsh/sessions/<workspace>/session-<id>/session.v4.jsonl.zstd` | zstd，需要 `zstandard`；[`harness/dsh.md`](harness/dsh.md) |
 
-src, dst = sys.argv[1], sys.argv[2]
-
-turns, order, cur = {}, [], None
-with open(src, "rb") as f, zstd.ZstdDecompressor().stream_reader(f) as r, io.TextIOWrapper(r, encoding="utf-8") as t:
-    for line in t:
-        o = json.loads(line)
-        typ = o.get("type")
-        if typ == "turn/start":
-            cur = o["data"].get("turn")
-            if cur not in turns:
-                turns[cur] = {"turn": cur, "start": o.get("time"), "user": [], "assistant": [], "tools": [],
-                              "user_seqs": [], "user_times": []}
-                order.append(cur)
-        elif typ == "turn/end":
-            cur = None
-        elif cur is not None:
-            d = turns[cur]
-            if typ == "user/message":
-                src_kind = (o.get("data", {}).get("source") or {}).get("kind")
-                if src_kind == "user":
-                    text = "".join(c.get("text", "") for c in o["data"].get("content", []) if c.get("type") == "text")
-                    if text.strip():
-                        d["user"].append(text)
-                        d["user_seqs"].append(o.get("seq"))
-                        d["user_times"].append(o.get("time"))
-            elif typ == "assistant/message":
-                msg = o["data"]["message"]
-                text = "".join(c.get("text", "") for c in msg.get("content", []) if c.get("type") == "text")
-                if text.strip():
-                    d["assistant"].append(text)
-            elif typ == "tool/call":
-                d["tools"].append(o["data"].get("name", ""))
-
-human_turns = [turns[t] for t in order if turns[t]["user"]]
-episodes = []
-for i, t in enumerate(human_turns):
-    prev = human_turns[i - 1] if i > 0 else None
-    episodes.append({
-        "seq": t["user_seqs"][0],
-        "time": t["user_times"][0],
-        "turn": t["turn"],
-        "user": "\n".join(t["user"]),
-        "agent_before": "\n\n".join(prev["assistant"]) if prev else "",
-        "tools": prev["tools"] if prev else [],
-        "agent_after": "\n\n".join(t["assistant"]),
-        "tools_after": t["tools"],
-    })
-
-json.dump(episodes, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-print(f"{len(episodes)} episodes -> {dst}")
+```bash
+python scripts/export_claude_code.py ~/.claude/projects/<project> -o episodes.json --inventory
+python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 ```
 
-用法：`python export.py <会话文件.jsonl.zstd> episodes.json`。
+写新适配器时照抄这两个的骨架即可：**读 → 只留真人输入 → 按 turn 切 → 配工具证据 → 吐 episode**。三条不能省的判断：
+
+1. **只留真人输入**：按来源判定，不按 `role`。注入通常比人话多得多。
+2. **按 turn 切**：只按「最后一条 assistant 文本」抓 `agent_before`，会被定时记忆整理 / 后台任务通知顶掉。
+3. **上下文断点**：compaction、长间断之后「前」不可信，要断开或至少标出来。
+
+### 5.1 从标注到 metrics
+
+标注结果不用手抄成 metrics。`scripts/aggregate_labels.py` 吃标注行（JSON / JSONL / CSV），按字段自动分流：带 `human_kind`/`self_check` 的进 A 库，带 `category`/`score` 的进 B，带 `detail_level` 的进 A-style，带 `loop_mode` 的算 loop 分布；`--episodes` 传入导出结果用来取真人输入分母。
+
+```bash
+python scripts/aggregate_labels.py labels.json --episodes episodes.json -o metrics.json
+python scripts/type_label.py metrics.json
+```
+
+输出除了 `type_label.py` 要的 `A.counts` / `B.n+means` / `loop.mode` / `A_style`，还带一节 `raw`：真人输入数、可纠正输入、候选纠正，以及纠正率、实现验收率、有效纠正率、误纠率、超越率、兜底率——每个率旁边都有 N，正好对上 §4 模板。跨会话整体分析加 `--by-session --cohort median`（用同批会话的 Dr/An 中位数当相对阈值）。
 
 ## 6. 基准还是记录工作配置（跨 harness）
 
@@ -331,7 +322,7 @@ print(f"{len(episodes)} episodes -> {dst}")
 
 ## 8. 结果末尾的角色命名（可选）
 
-A 维 6 型 × loop 6 模式 = 36 个主型，每个主型一个固定角色名；B × A-style = 8 个风格词。只作角色命名，不替代指标，不作人格或能力判定。完整定义与阈值校准见 DSH 技能 `human-bench` 的 `references/type-system.md`、`references/naming-system.md`、`references/characters.md`。
+A 维 6 型 × loop 6 模式 = 36 个主型，每个主型一个固定角色名；B × A-style = 8 个风格词。只作角色命名，不替代指标，不作人格或能力判定。完整定义与阈值校准见技能 `human-bench` 的 `references/type-system.md`、`references/naming-system.md`、`references/characters.md`。
 
 **整体请求（跨会话）**：先在原始输入层聚合，再算一次角色——A 计数求和；B 条目合并算均分；A-style 的 feedback 合并后重算 fine_score；loop 按 episode 或真人轮数加权取最大项（没有过半就标 mixed / dominant，但仍用它算 A×loop）。整体 label 必须给出，逐会话表只能作附注；不要因为 loop 混合就写“整体不合成角色”。报告开头先给整体原始指标（见 §4 模板）。
 

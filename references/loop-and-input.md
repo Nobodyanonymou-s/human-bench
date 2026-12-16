@@ -84,4 +84,4 @@ input / health 不进入这行；需要时写在报告附注或角色描述里�
 - WorkBuddy Skill 的结构是 `SKILL.md + scripts/ + references/ + assets/`，放在 `.codebuddy/skills/` 或从设置页导入；与当前技能同构。
 - 会话轨迹读取已有会话 JSONL，展示各轮模型/工具/等待/Token；适合做 loop-health 数据源。
 - 结果区有“产物 / 全部文件 / 变更 / 预览”，适合在任务结束后挂一张「协作复盘」卡。
-- 需要一份 WorkBuddy 会话 JSONL 样例，写 `export_workbuddy.py` 把事件映射成同一套 episode 字段（目前只有 DSH 的 `export_episodes.py`）。
+- 需要一份 WorkBuddy 会话 JSONL 样例，写 `export_workbuddy.py` 把事件映射成同一套 episode 字段（现成适配器：DSH 的 `export_dsh.py`、Claude Code 的 `export_claude_code.py`，见 [`claude-code.md`](harness/claude-code.md)）。
