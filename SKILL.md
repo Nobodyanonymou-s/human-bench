@@ -111,7 +111,7 @@ python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 
 - A 六型（默认 `self_check`）：`A1/A2/A3/A12/A13/A23`，形容词是 `眼尖的 / 较真的 / 实干的 / 保守的 / 周全的 / 警觉的`。
 - loop 六模式：`navigator / deputy / technician / scholar / autopilot / inspector`，形容词是 `探路的 / 协作的 / 执行的 / 求知的 / 托付的 / 验收的`。
-- 每个 A×loop 组合有一个固定角色名，查 `data/characters.json`；**不由模型临时生成 character**。36 个名字先到先得，不改名；`A23×technician = 哨兵`。
+- 每个 A×loop 组合有一个固定角色名，查 `data/characters.json`；**不由模型临时生成 character**。36 个名字先到先得，不改名；`A23×technician = 执法者`。
 - A 计数为 0 或 loop 缺失 → 不出主型角色。
 
 **B 与 A-style 只做亚型**
@@ -121,7 +121,7 @@ python scripts/export_dsh.py <session.v4.jsonl.zstd> -o episodes.json
 - A-style × B = **8 个风格词**（`A_style.words`）：
   - 粗放×统筹 草莽的；粗放×决断 武断的；粗放×审慎 粗中有细的；粗放×灵性 野兽般的。
   - 精细×统筹 织网的；精细×决断 精准的；精细×审慎 绣花的；精细×灵性 精灵般的。
-- **最终 label = 风格词 + 主型角色**，例如 `野兽般的猎犬`、`织网的试吃员`。A-style 未定或 B 缺失时只出主型角色名；不退回 core/六组。
+- **最终 label = 风格词 + 主型角色**，例如 `野兽般的猎人`、`织网的大厨`。A-style 未定或 B 缺失时只出主型角色名；不退回 core/六组。
 - 36 主型 × 8 风格 = **288** 个完整组合；`input`/`health` 暂不进入 label。
 
 **metrics JSON 示例**
@@ -177,7 +177,7 @@ python scripts/report.py metrics.json --inventory inventory.json -o report.md
 ```markdown
 ## 角色命名
 
-- **织网的试吃员**：`A3×inspector` × `fine×Dr+An+`
+- **织网的大厨**：`A3×inspector` × `fine×Dr+An+`
 - 主型：实干的 × 验收的；A 份额 …（n=…，single）
 - 风格词：**织网的** = 精细 × 统筹的（fine_score=…，n=…）
 - 一句话：不在实验室，端到真实餐桌上一口口试，按实际口感决定收不收。
