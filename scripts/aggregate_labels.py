@@ -295,7 +295,9 @@ def denominators(rows, episodes=None):
     return {
         "human_inputs": human_inputs,
         "labeled": len(rows),
-        "unlabeled": (human_inputs - len(rows)) if human_inputs is not None else None,
+        "unlabeled": max(0, human_inputs - len(rows)) if human_inputs is not None else None,
+        # 标注比 episode 还多：episodes 文件过期，或会话被 harness 清理掉了
+        "labels_beyond_episodes": max(0, len(rows) - human_inputs) if human_inputs is not None else 0,
         "unmatched_labels": len(unmatched),
         "unmatched_samples": [{"sid": str(r.get("sid"))[:8], "seq": r.get("seq")} for r in unmatched][:5],
         "human_kinds": dict(kinds.most_common()),
@@ -374,6 +376,8 @@ def main():
                         help="sid → loop mode 的 JSON 映射；配合 --episodes 时按 episode 数加权")
     parser.add_argument("--by-session", action="store_true", help="额外输出逐会话 metrics")
     parser.add_argument("--cohort", choices=("median",), help="用同批会话的 Dr/An 中位数做阈值")
+    parser.add_argument("--keep-unmatched", action="store_true",
+                        help="保留对不上 episode 的标注（默认丢弃：会话没导出或已被 harness 清理）")
     parser.add_argument("-o", "--out", type=Path, help="输出路径；缺省打印到 stdout")
     args = parser.parse_args()
 
@@ -390,10 +394,23 @@ def main():
 
     cfg = load_config(args.config)
     episodes = None
+    dropped = 0
+    dropped_samples = []
     if args.episodes:
         episodes = json.loads(Path(args.episodes).read_text(encoding="utf-8"))
         if isinstance(episodes, dict):
             episodes = episodes.get("episodes", [])
+        keys = {(e.get("sid"), e.get("seq")) for e in episodes
+                if e.get("sid") is not None and e.get("seq") is not None}
+        if keys and not args.keep_unmatched:
+            kept = [row for row in rows if (row.get("sid"), row.get("seq")) in keys]
+            dropped = len(rows) - len(kept)
+            dropped_samples = [{"sid": str(r.get("sid"))[:8], "seq": r.get("seq")}
+                               for r in rows if (r.get("sid"), r.get("seq")) not in keys][:5]
+            if dropped:
+                print(f"⚠ 丢弃 {dropped} 条对不上 episode 的标注（会话没导出，或已被 harness 清理）；"
+                      f"要保留加 --keep-unmatched：{dropped_samples}", file=sys.stderr)
+                rows = kept
 
     cohort = None
     per_session = None
@@ -413,6 +430,10 @@ def main():
                     doc["B_detail"]["Dr/An"] = b_type_doc(doc["B"]["means"], cfg, cohort, doc["B"]["n"])
 
     metrics = build_metrics(rows, cfg, episodes, args.loop, args.loop_file, cohort)
+    if dropped:
+        den = metrics["raw"]["denominators"]
+        den["unmatched_labels"] = dropped
+        den["unmatched_samples"] = dropped_samples
     if per_session is not None:
         metrics["sessions"] = per_session
 

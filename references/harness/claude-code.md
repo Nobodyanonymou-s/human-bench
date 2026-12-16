@@ -13,6 +13,8 @@
 
 `<cwd-slug>` 是工作目录把 `/` 换成 `-`，例如 `/home/armstrong` → `-home-armstrong`。
 
+> ⚠ **会话文件会被自动清理**：Claude Code 默认只保留 30 天（`cleanupPeriodDays`），到期的会话直接从磁盘删掉。本机实测过一次 —— 一条 11-16 的会话在 12-16 当天消失，重跑导出时少了 7 条标注能对上的 episode。所以：**要分析旧会话就先导出**（`episodes.json` 落盘后就不依赖原文件了），或者在 `~/.claude/settings.json` 里把 `cleanupPeriodDays` 调大。标注文件比 episodes 新时，`aggregate_labels.py` 会丢弃对不上的行并报警。
+
 **两个环境坑**：shell 的 `$HOME` 和 Claude Code 实际用的配置目录可能不是同一个（本机 `$HOME=/root`，工作区在 `/home/armstrong`）；脚本默认读 `$CLAUDE_CONFIG_DIR` 或 `~/.claude`，也可以直接把会话路径当参数传进去。会话文件是未压缩 JSONL，`.jsonl.zstd` 也能读（需要 `zstandard`）。
 
 ```bash

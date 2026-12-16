@@ -72,6 +72,10 @@ def render_header(metrics, inventory, label):
                  f"（已标注 {den.get('labeled') or DASH}，"
                  f"未标注 {den.get('unlabeled') if den.get('unlabeled') is not None else DASH}）"
                  " ← 下面所有指标都只算这个范围")
+    if den.get("labels_beyond_episodes"):
+        lines.append(f"- ⚠ 标注比 episode 多 {den['labels_beyond_episodes']} 条：episodes 文件比 labels 旧，"
+                     f"或源会话已被 harness 清理（Claude Code 默认保留 30 天）。"
+                     f"这些标注已从本次指标中剔除。")
     if detail:
         inv_sessions = inventory.get("sessions")
         inv_inputs = totals.get("human_inputs")

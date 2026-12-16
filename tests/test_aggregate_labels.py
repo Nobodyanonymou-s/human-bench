@@ -232,3 +232,40 @@ def test_labels_that_match_no_episode_are_reported(tmp_path):
     # 没给 episodes（或 episode 自身没有 id）时不要误报
     assert ag.denominators(rows, None)["unmatched_labels"] == 0
     assert ag.denominators(rows, [{}])["unmatched_labels"] == 0
+
+
+def test_negative_unlabeled_is_clamped_and_explained():
+    """标注比 episode 多（episodes 过期或会话被清理）时，不能出「未标注 -N」。"""
+    rows = [row(1, human_kind="new"), row(2, human_kind="new"), row(3, human_kind="new")]
+    den = ag.denominators(rows, episodes=[{}])
+    assert den["unlabeled"] == 0
+    assert den["labels_beyond_episodes"] == 2
+
+
+def test_labels_without_episode_are_dropped_by_default(tmp_path):
+    """会话被 harness 清理后，它的标注不能继续污染分子。"""
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps([
+        {"sid": "gone", "seq": 1, "human_kind": "correct", "corr_type": "correctness",
+         "self_check": "ran_and_missed", "positive": "yes", "beyond": "B", "effective": True},
+        {"sid": "here", "seq": 1, "human_kind": "correct", "corr_type": "correctness",
+         "self_check": "none", "positive": "yes", "beyond": "C", "effective": True},
+    ], ensure_ascii=False), encoding="utf-8")
+    episodes = tmp_path / "episodes.json"
+    episodes.write_text(json.dumps([{"sid": "here", "seq": 1}]), encoding="utf-8")
+
+    def run(*extra):
+        out = tmp_path / "metrics.json"
+        result = subprocess.run([sys.executable, str(REPO / "scripts" / "aggregate_labels.py"),
+                                 str(labels), "--episodes", str(episodes), "-o", str(out), *extra],
+                                check=True, capture_output=True, text=True)
+        return result, json.loads(out.read_text(encoding="utf-8"))
+
+    result, metrics = run()
+    assert "丢弃 1 条对不上 episode 的标注" in result.stderr
+    assert metrics["A"]["counts"] == {"ran_and_missed": 0, "ran": 0, "none": 1}   # gone 那条不进分子
+    assert metrics["raw"]["denominators"]["unmatched_labels"] == 1
+
+    _, kept = run("--keep-unmatched")
+    assert kept["A"]["counts"] == {"ran_and_missed": 1, "ran": 0, "none": 1}
+    assert kept["raw"]["denominators"]["labels_beyond_episodes"] == 1
