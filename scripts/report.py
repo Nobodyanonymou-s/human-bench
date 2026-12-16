@@ -129,6 +129,10 @@ def render_overall(metrics, inventory):
                  f"真人输入 {den.get('human_inputs') or DASH} / 已标注 {den.get('labeled', 0)}")
     if totals and totals.get("human_inputs") != den.get("human_inputs"):
         lines.append(f"- ⚠ 两个口径不一致：注入与 events 是清单全量，A/B/loop 只算已标注的部分。")
+    if den.get("unmatched_labels"):
+        lines.append(f"- ⚠ {den['unmatched_labels']} 条标注对不上任何 episode"
+                     f"（{den.get('unmatched_samples')}）：这些行**照样进了分子**，"
+                     f"要么改 seq，要么删掉重算。")
     lines.append(f"- 注入构成：{dist(reasons)}")
     if n:
         shares = {k: pct(v, n) for k, v in counts.items()}

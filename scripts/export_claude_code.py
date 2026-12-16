@@ -538,8 +538,9 @@ def load_session(path: Path, opts) -> dict:
                     stats["human_queued"] += 1
                     stats["human_chars"] += len(text)
                     continue
-                if atype == "queued_command":
-                    side_active = True  # 通知会触发一段 Agent 工作，别让它顶掉人的回答
+            # 注意：attachment 不带 promptId，不能据此判定「新的一段 Agent 工作」。
+            # 曾经在这里对 queued_command 置 side_active=True，结果一条只有一个真人输入、
+            # 但中途有后台任务通知的会话，把最终报告整段丢进了 side bucket。
             inject_reasons[f"attachment:{atype}"] += 1
             if cur is not None:
                 cur["injections"].append({"seq": lineno, "reason": atype})

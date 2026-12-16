@@ -286,10 +286,18 @@ def denominators(rows, episodes=None):
     correctable = sum(n for kind, n in kinds.items() if kind in CORRECTABLE)
     corrections = sum(n for kind, n in kinds.items() if kind in CORRECTIONS)
     human_inputs = len(episodes) if episodes is not None else None
+    # 标注行对不上任何 episode（seq 抄错、会话没导出）时会污染分子，必须报出来
+    keys = {(e.get("sid"), e.get("seq")) for e in (episodes or [])
+            if e.get("sid") is not None and e.get("seq") is not None}
+    unmatched = [row for row in rows
+                 if keys and row.get("sid") is not None and row.get("seq") is not None
+                 and (row.get("sid"), row.get("seq")) not in keys]
     return {
         "human_inputs": human_inputs,
         "labeled": len(rows),
         "unlabeled": (human_inputs - len(rows)) if human_inputs is not None else None,
+        "unmatched_labels": len(unmatched),
+        "unmatched_samples": [{"sid": str(r.get("sid"))[:8], "seq": r.get("seq")} for r in unmatched][:5],
         "human_kinds": dict(kinds.most_common()),
         "correctable": correctable,
         "corrections": corrections,
@@ -413,6 +421,10 @@ def main():
         args.out.write_text(text + "\n", encoding="utf-8")
         raw = metrics["raw"]
         print(f"metrics -> {args.out}", file=sys.stderr)
+        unmatched = raw["denominators"].get("unmatched_labels")
+        if unmatched:
+            print(f"  ⚠ {unmatched} 条标注对不上任何 episode（seq 抄错或会话没导出）："
+                  f"{raw['denominators'].get('unmatched_samples')}", file=sys.stderr)
         print(f"  A 库 n={raw['A_library_n']}  counts={metrics['A']['counts']}", file=sys.stderr)
         b = metrics.get("B_detail")
         if b:

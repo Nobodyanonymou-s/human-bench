@@ -166,9 +166,27 @@ def test_queued_prompt_is_human_input(tmp_path):
     assert [ep["user"] for ep in doc["episodes"]] == ["开始吧", "等等，先别动数据库", "第三问"]
     assert doc["counts"]["human_queued"] == 1
     assert doc["episodes"][1]["agent_before"] == "正在做"
-    assert doc["episodes"][1]["agent_after"] == "好，不动"        # 没被后台回复顶掉
-    assert doc["episodes"][2]["agent_side_before"] == "后台完成"  # 后台回复单独可见
-    assert doc["episodes"][2]["agent_before"] == "好，不动"
+    # attachment 没有 promptId，不算新的一段：该 turn 的最后一段文本就是 agent_after
+    assert doc["episodes"][1]["agent_after"] == "后台完成"
+    assert doc["episodes"][2]["agent_before"] == "后台完成"
+
+
+def test_background_notification_does_not_swallow_the_answer(tmp_path):
+    """回归：一条只有一个真人输入、中途有后台任务通知的会话，最终报告不能被丢进 side bucket。"""
+    records = [
+        user("探查一下那个仓库", prompt="p1"),
+        assistant("开始查", uuid="a1"),
+        rec("attachment", uuid="q1", timestamp="2026-12-01T00:01:00Z",
+            attachment={"type": "queued_command", "commandMode": "task-notification",
+                        "prompt": "<task-notification>子任务完成</task-notification>",
+                        "timestamp": "2026-12-01T00:01:00Z"}),
+        assistant("子任务完成，继续", uuid="a2"),
+        assistant("## 最终报告\n结论是……", uuid="a3"),
+        user("接着问", prompt="p2"),
+    ]
+    doc = cc.load_session(write_session(tmp_path, records), opts())
+    assert doc["episodes"][0]["agent_after"].startswith("## 最终报告")
+    assert doc["episodes"][1]["agent_before"].startswith("## 最终报告")
 
 
 def test_compaction_boundary_breaks_agent_before(tmp_path):

@@ -167,3 +167,12 @@ def test_cli_writes_report(tmp_path):
     assert "留 4 处分析说明" in result.stderr
     assert text.startswith("# 会话评测报告")
     assert text.rstrip().endswith("分析说明由 Agent 填写。")
+
+
+def test_phantom_labels_are_flagged_in_report():
+    rows = [row(999, human_kind="correct", corr_type="correctness", self_check="ran",
+                positive="yes", beyond="B", effective=True)]
+    metrics = ag.build_metrics(rows, CFG, episodes=[{"sid": "s1", "seq": 1}])
+    text = rp.render(metrics, INVENTORY, CFG, CHARACTERS)
+    assert "条标注对不上任何 episode" in text
+    assert "照样进了分子" in text

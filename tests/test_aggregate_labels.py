@@ -217,3 +217,18 @@ def test_end_to_end_pipeline(tmp_path):
     assert label["character"]                       # A1×inspector 或 A12×inspector
     assert label["label"] == label["character"]     # A-style 未定 -> 不加风格词
     assert label["provisional"] is True             # 小样本要如实标出
+
+
+def test_labels_that_match_no_episode_are_reported(tmp_path):
+    """seq 抄错的标注行会悄悄进分子，必须报出来而不是静默吞掉。"""
+    episodes = [{"sid": "s1", "seq": 10}, {"sid": "s1", "seq": 20}]
+    rows = [row(10, sid="s1", human_kind="correct", corr_type="correctness",
+                self_check="none", positive="yes", beyond="C", effective=True),
+            row(999, sid="s1", human_kind="correct", corr_type="correctness",
+                self_check="ran", positive="yes", beyond="B", effective=True)]
+    den = ag.denominators(rows, episodes)
+    assert den["unmatched_labels"] == 1
+    assert den["unmatched_samples"] == [{"sid": "s1", "seq": 999}]
+    # 没给 episodes（或 episode 自身没有 id）时不要误报
+    assert ag.denominators(rows, None)["unmatched_labels"] == 0
+    assert ag.denominators(rows, [{}])["unmatched_labels"] == 0
