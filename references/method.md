@@ -196,7 +196,9 @@ python scripts/export_claude_code.py ~/.claude/projects/-home-armstrong -o episo
 
 ## 4. 汇总模板
 
-> `scripts/report.py` 会把下面这个模板里能算的都填好（含每个率的 N），分析说明留空给 Agent 写。
+> 报告正文版式优先按 [`report-format.md`](report-format.md) 的带注释模板：标题用 `你的agent协作风格：{角色名}`，类型卡先行，再放数据图示，最后放一句结论。
+>
+> 下面这个文本是数字底账：`scripts/report.py` 会把能算的都填好（含每个率的 N），分析说明留空给 Agent 写。把底账里的数字重排进报告模板即可；原始表格可留作附录。
 
 ```text
 # 会话评测报告（日期 / 项目 / 模型 / 工具版本）
@@ -320,11 +322,11 @@ python scripts/type_label.py metrics.json
 - 配置没记：不同模型/插件/上下文混在一起比，纠正率没有意义。
 - 别用会话时间戳算人的投入：等待、思考、挂机混在一起。
 
-## 8. 结果末尾的角色命名（可选）
+## 8. 结果里的角色命名（可选）
 
 A 维 6 型 × loop 6 模式 = 36 个主型，每个主型一个固定角色名；B × A-style = 8 个风格词。只作角色命名，不替代指标，不作人格或能力判定。完整定义与阈值校准见技能 `human-bench` 的 `references/type-system.md`、`references/naming-system.md`、`references/characters.md`。
 
-**整体请求（跨会话）**：先在原始输入层聚合，再算一次角色——A 计数求和；B 条目合并算均分；A-style 的 feedback 合并后重算 fine_score；loop 按 episode 或真人轮数加权取最大项（没有过半就标 mixed / dominant，但仍用它算 A×loop）。整体 label 必须给出，逐会话表只能作附注；不要因为 loop 混合就写“整体不合成角色”。报告开头先给整体原始指标（见 §4 模板）。
+**整体请求（跨会话）**：先在原始输入层聚合，再算一次角色——A 计数求和；B 条目合并算均分；A-style 的 feedback 合并后重算 fine_score；loop 按 episode 或真人轮数加权取最大项（没有过半就标 mixed / dominant，但仍用它算 A×loop）。整体 label 必须给出，逐会话表只能作附注；不要因为 loop 混合就写“整体不合成角色”。整体原始指标放底账；主报告按 `report-format.md` 把类型卡放开头、整体图表放后面。
 
 - **A 维**（默认用 `self_check` 的计数；不含 style）：`1 = ran_and_missed`、`2 = ran`、`3 = none`。
   - 单项显著：某类 > 50% → A1 / A2 / A3；

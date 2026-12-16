@@ -5,11 +5,12 @@ description: 分析人机协作会话记录，计算「超越 Agent」的 A 族�
 
 # Human bench：会话记录测评 + 协作角色
 
-先过滤噪音、收紧分母；A 族看纠正/验证，B 族看方向/建模/取舍/验证。报告末尾的角色命名 = **36 个 A×loop 主型角色** × **8 个 A-style×B 风格词**。
+先过滤噪音、收紧分母；A 族看纠正/验证，B 族看方向/建模/取舍/验证。报告开头的类型卡角色名 = **36 个 A×loop 主型角色** × **8 个 A-style×B 风格词**。
 
 ## 先读什么
 
 - `references/method.md`：完整方法（数据、切分、A 族标注、B 族提示词、回溯、模板）。
+- `references/report-format.md`：报告版式（带注释模板）：类型卡 → 你是谁 → 分型描述 → 数据图示 → 高光与盲区 → 一句结论。
 - `references/type-system.md`：A 六型 / B 四象限 / loop 六模式 / A-style / 8 风格词。
 - `references/naming-system.md`：36 个主型角色 + 8 个风格词 + 最终 label。
 - `references/characters.md`：36 个 A×loop 主型的固定角色名与一句描述。
@@ -158,30 +159,28 @@ python scripts/type_label.py metrics.json --a-style-json astyle-result.json
 
 ## 5. 写报告
 
-**先跑脚本，再写叙述**：`scripts/report.py` 按 `method.md` §4 的模板把所有能算的都填好（配置、整体原始指标、A 族各率与 N、B 族各类 n+均分+低置信、A-style、loop 分布、角色命名、逐会话附录），并在口径不一致、阈值退化、样本不足处自动打 ⚠。
+**先按版式写主体，再用脚本填数字。** 报告正文优先按 `references/report-format.md` 的带注释模板组织：类型卡 → 你是谁 → 分型描述 → 数据图示 → 高光与盲区 → 一句结论。
+
+- 标题用 `你的agent协作风格：{角色名}`；A-style 未定或 B 缺失时只写主型角色名。
+- 图表指标名全部用中文；不写 `A1/A2`、`direction`、`item`、`deputy` 这类代码或英文名。
+- 不用“不是……而是……”或“不是……，是……”的对照句式；一句话要么正面，要么反面。
+- 一句结论放全文最后，结论之后不再写正文。
+- 数据图示用中文标签的 `text` 代码块柱状图；四张：纠错落点 / 方向与分析 / 检查粒度 / 分工模式。
+- “你是谁” 3–5 段；“分型描述”写五段（A / loop / A-style / B / 合起来）；每段尽量落一个数字或类型词。
+- 语气可以轻松；角色名只是趣味标签，不写成能力排名或人格诊断。
+
+`scripts/report.py` 仍然负责数字底账：配置、整体原始指标、A/B/A-style/loop、角色命名和逐会话附录，并在口径不一致、阈值退化、样本不足处自动打 ⚠。**把它的数字重排进上面的模板，不要把脚本输出直接当最终报告。**
 
 ```bash
 python scripts/export_claude_code.py --inventory --json > inventory.json
 python scripts/report.py metrics.json --inventory inventory.json -o report.md
 ```
 
-然后由你（Agent）填「分析说明」的 4 个空槽：取数与过滤 / 轨道 A / 轨道 B / 角色命名与边界。
+然后把脚本里的数字和告警搬进模板；数字不要重算，也不要改脚本填的格子（要改就重跑脚本）。
 
-- 数字全部引用上文，**不要重算**，也不要改脚本填的格子（要改就重跑脚本）。
-- 结论要指向具体格子：哪一格能证明、哪几格不能。
-- 把「实现验收率」和「有效纠正率」分开说；A 族当前主指标写 `self_check=ran_and_missed`。
-- 槽里的 `⚠` 与 `provisional` 必须在叙述里接住，不能跳过。
-
-报告里的角色命名一节长这样（脚本填）：
-
-```markdown
-## 角色命名
-
-- **织网的大厨**：`A3×inspector` × `fine×Dr+An+`
-- 主型：实干的 × 验收的；A 份额 …（n=…，single）
-- 风格词：**织网的** = 精细 × 统筹的（fine_score=…，n=…）
-- 一句话：不在实验室，端到真实餐桌上一口口试，按实际口感决定收不收。
-```
+- 叙述里的判断要指向具体图/数字；把「实现验收率」和「有效纠正率」分开说；A 族当前主指标写 `self_check=ran_and_missed`。
+- 脚本里的 `⚠` 与 `provisional` 必须在叙述里接住，不能跳过。
+- 逐项原始表放在数据底账或附录；主报告保持类型卡 → 图表 → 一句结论的阅读顺序。
 
 label 是角色命名，不替代指标，也不是人格/能力判定。
 
@@ -194,7 +193,7 @@ label 是角色命名，不替代指标，也不是人格/能力判定。
 - **A-style**：把所选会话的全部 feedback 放一起重新算 `fine_score`，不能平均各会话的风格。
 - **loop**：按 episode 数或真人轮数加权算分布，取最大项作为整体 loop；没有过半就标 `mixed / dominant X`，**仍用该项算 A×loop**。
 - **label**：照常 `风格词 + 主型角色`；整体结果必须先写，逐会话表只能作为附注。
-- **原始统计也整体**：报告开头先给整体取数/过滤（会话数、真人输入、注入、events、tool calls）、A 计数与比例、B 各类 n+均分、A-style 的 detail/evidence/fine_score、loop 加权占比；逐会话原始表只能放附录。
+- **原始统计也整体**：整体取数/过滤（会话数、真人输入、注入、events、tool calls）、A 计数与比例、B 各类 n+均分、A-style 的 detail/evidence/fine_score、loop 加权占比都放底账；主报告按 `report-format.md` 把整体图表放在类型卡之后，逐会话原始表只放附录。
 - 边界照实标：aggregate 后 A/B/A-style 的样本量、阈值边界、是否未校准。
 
 多会话时脚本这么走（`aggregate_labels.py` 就是按上面这几条实现的）：

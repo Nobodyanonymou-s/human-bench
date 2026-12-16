@@ -10,3 +10,4 @@ labels*.json
 metrics.json
 inventory.json
 report*.md
+!references/report-format.md

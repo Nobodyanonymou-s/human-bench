@@ -31,6 +31,7 @@ SKILL.md                       入口：路由 + 方法摘要 + 写报告的规�
 data/                          词表（A 六型 / B 四象限 / loop / 36 角色）
 references/
   method.md                    方法本体（可单独分享）
+  report-format.md             报告版式：带注释模板（类型卡 → 图表 → 一句结论）
   type-system.md               A/B/loop/A-style 定义
   naming-system.md             36 主型 + 8 风格词 + 最终 label
   characters.md                36 个角色速查表
@@ -44,7 +45,7 @@ scripts/
   export_dsh.py                适配器：DSH（需要 zstandard）
   aggregate_labels.py          标注 → metrics（分母 / 率 / N / 逐会话）
   type_label.py                metrics → 分型与 label
-  report.py                    metrics → 报告骨架（数字自动填，分析说明留给 Agent）
+  report.py                    metrics → 数字底账/报告骨架（最终版式按 report-format.md）
   sample_review.py             分层抽样出复核表 + 算一致率（method.md §3.3）
   a_style.py                   L1 标注 → A-style
 tests/                         pytest；两个适配器 + 全链路
@@ -95,7 +96,7 @@ python scripts/sample_review.py labels.json --episodes episodes.json --size 10 \
     --out-sheet review.md --out-json review.json
 python scripts/sample_review.py --score review.json --score-out review-score.json
 
-# 6) 出报告骨架：数字和表格脚本填，分析说明留给你（Agent）写
+# 6) 出数字底账：数字和表格脚本填；正文再按 references/report-format.md 排版
 python scripts/report.py metrics.json --inventory inventory.json \
     --review review-score.json -o report.md
 ```

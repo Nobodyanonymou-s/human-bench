@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Render the method.md §4 report skeleton with every number filled in.
+"""Render the method.md §4 numeric report skeleton with every number filled in.
 
 The script owns the deterministic half: 配置、整体原始指标、A 族各率与 N、B 族
 n/均分/低置信、A-style、loop 分布、角色命名、逐会话附录. The narrative is left
 to the agent — each slot lists the questions to answer, and the answers have to
 come from the typing result plus the numbers right above it.
+
+Final report layout follows references/report-format.md (type card first, charts,
+one-sentence conclusion last); this script's output is the numeric ledger to draw
+those paragraphs and charts from.
 
 Usage:
   python scripts/report.py metrics.json --inventory inventory.json -o report.md
